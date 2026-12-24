@@ -64,6 +64,11 @@
     return { kind, mu, xs, ys, seg, height, flat: kind === 'flat' || kind === 'ice' };
   }
 
+  // 拼接地板：每 TILE 公尺一塊，滑度各自隨機。0.11 像打蠟，1 像止滑墊
+  const TILE = 1;
+  function tile(T, rand, wide) { T.tiles = Float64Array.from({ length: TRACK }, () => Math.pow(0.11, rand() * wide)); }
+  const tileAt = (T, x) => T.tiles[Math.max(0, Math.min(T.tiles.length - 1, Math.floor(x / TILE)))];
+
   // 點到地面的有號距離，結果寫進 hit
   const hit = { d: 0, nx: 0, ny: 1 };
   function probe(T, x, y) {
@@ -86,8 +91,8 @@
     hit.d = below ? -Math.sqrt(best) : Math.sqrt(best);
   }
 
-  /* ---------- 基因 → 走路方式 ---------- */
-  // [名稱, 最小, 最大]；基因本身是 0..1
+  /* ---------- 參數 → 走路方式 ---------- */
+  // [名稱, 最小, 最大]；參數本身是 0..1
   const GENES = [
     ['freq', 0.7, 4.0],
     ['hipB', -1.0, 1.0], ['hipF', -1.0, 1.0],
@@ -102,7 +107,7 @@
   const NG = GENES.length;
   const decode = (g) => { const p = {}; for (let i = 0; i < NG; i++) p[GENES[i][0]] = GENES[i][1] + g[i] * (GENES[i][2] - GENES[i][1]); return p; };
 
-  /* ---------- 組一隻狗 ---------- */
+  /* ---------- 組一隻機器狗 ---------- */
   function body(x, y, a, m, I) { return { x, y, a, vx: 0, vy: 0, w: 0, im: 1 / m, iI: 1 / I, m }; }
 
   function shapeOf(o) {
@@ -153,7 +158,7 @@
   }
   function pt(b, lx, ly, r, kind, leg) { return { b, lx, ly, r, kind, leg, on: false, rx: 0, ry: 0, nx: 0, ny: 1, pn: 0, ptg: 0, kn: 0, kt: 0, bias: 0, mu: 1 }; }
 
-  // 依關節目標把腿擺好，再把整隻狗放到地上方一點點
+  // 依關節目標把腿擺好，再把整隻放到地上方一點點
   function settle(d) {
     for (const L of d.legs) {
       const h = L.hip, k = L.knee, a = h.target, b = Math.max(k.lo, Math.min(k.hi, k.target)) + a;
@@ -235,7 +240,8 @@
       q.kn = 1 / (b.im + b.iI * rn * rn);
       q.kt = 1 / (b.im + b.iI * rt * rt);
       q.bias = sep > 0 ? -sep / DT : Math.min(2.5, Math.max(0, -sep - 0.004) * 0.2 / DT);
-      q.mu = q.kind === 0 ? T.mu : Math.min(0.5, T.mu);
+      const mu = T.tiles ? tileAt(T, b.x) : T.mu;
+      q.mu = q.kind === 0 ? mu : Math.min(0.5, mu);
       if (sep < 0.006) {
         if (q.kind === 0) d.legs[q.leg].on = 1;
         else if (q.kind === 1) kneeNow++;
@@ -339,6 +345,6 @@
     return true;
   }
 
-  const api = { DT, NG, GENES, TERRAINS, TRACK, rng, makeTerrain, makeDog, step, fitness, poke, shapeOf, decode };
+  const api = { DT, NG, GENES, TILE, tile, tileAt, TERRAINS, TRACK, rng, makeTerrain, makeDog, step, fitness, poke, shapeOf, decode };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.WobblySim = api;
 })(typeof self !== 'undefined' ? self : this);

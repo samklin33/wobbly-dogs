@@ -1,12 +1,12 @@
-/* 歪狗演化場：天擇、取名、長相遺傳。一樣不碰畫面。 */
+/* 歪狗演化場：挑選、複製參數、取名和外殼。一樣不碰畫面。 */
 (function (root) {
   'use strict';
   const S = typeof module !== 'undefined' && module.exports ? require('./sim.js') : root.WobblySim;
 
   const POP = 32, LIMIT = 8;
 
-  const NAME = ['布丁', '阿嚕', '饅頭', '鹹酥雞', '米血', '芋圓', '滷蛋', '阿肥', '豆花', '貢丸', '麻糬', '碗粿', '油條', '地瓜球', '香腸', '黑輪', '肉圓', '仙草', '蛋餅', '阿呆', '旺財', '來福', '小籠包', '控肉', '鳳梨酥', '蔥抓餅', '甜不辣', '菜頭', '土豆', '珍奶', '麵線', '刈包'];
-  const PRE = ['暴衝', '腿軟', '迷路', '沒睡飽', '自信', '想回家', '愛面子', '剛吃飽', '佛系', '假會', '崩潰', '落漆', '逆風', '有點急', '不甘願', '隔壁', '裝死', '超時工作', '三分鐘熱度', '嘴硬'];
+  const NAME = ['布丁', '阿嚕', '饅頭', '鹹酥雞', '米血', '芋圓', '滷蛋', '阿肥', '豆花', '貢丸', '麻糬', '碗粿', '油條', '地瓜球', '香腸', '黑輪', '肉圓', '仙草', '蛋餅', '阿呆', '螺絲', '保險絲', '小籠包', '控肉', '鳳梨酥', '蔥抓餅', '甜不辣', '菜頭', '土豆', '珍奶', '麵線', '刈包'];
+  const PRE = ['暴衝', '腿軟', '迷路', '沒更新', '自信', '想回家', '愛面子', '剛充飽', '佛系', '假會', '崩潰', '落漆', '逆風', '有點急', '不甘願', '隔壁', '裝死', '過熱', '三分鐘熱度', '嘴硬'];
   const EARS = 4, TAILS = 4, MARKS = 5, FURS = 8;
 
   const pick = (r, a) => a[(r() * a.length) | 0];
@@ -28,19 +28,19 @@
   }
 
   class Evo {
-    // rule：做實驗用的規則。select 誰能生小孩、mut 突變幾倍、goal 比什麼、fresh 每屆都全部重抽
+    // rule：做實驗用的規則。select 誰的參數被複製、mut 亂調幾倍、goal 比什麼、floor 'mix' 每一代重新拼接滑度不同的地板
     constructor(seed, form, terrain, rule) {
-      this.r = S.rng(seed);
-      this.rule = Object.assign({ select: 'best', mut: 1, goal: 'far', plain: false }, rule);
+      this.r = S.rng(seed); this.fr = S.rng(seed + 5);
+      this.rule = Object.assign({ select: 'best', mut: 1, goal: 'far', floor: '', plain: false }, rule);
       this.form = Object.assign({ leg: 1, body: 1, head: 1 }, form);
       this.T = S.makeTerrain(terrain || 'flat');
       this.gen = 0; this.uid = 0;
-      this.shake = 0;             // 換環境後先放大突變，加快重新適應
+      this.shake = 0;             // 換環境後先放大亂調，加快重新適應
       this.pop = [];
       for (let i = 0; i < POP; i++) this.pop.push(this.stray());
       this.start();
     }
-    // 路邊撿來的狗：基因全亂數
+    // 全新的機器狗：參數全亂數
     stray() {
       const r = this.r, g = new Float64Array(S.NG);
       for (let i = 0; i < S.NG; i++) { const u = r(); g[i] = r() < 0.85 ? 0.5 - 0.5 * Math.cos(Math.PI * u) : u; } // 偏極端，所以很會跌
@@ -58,9 +58,10 @@
     }
     start() {
       this.t = 0; this.done = false;
+      if (this.rule.floor === 'mix') S.tile(this.T, this.fr, Math.min(1, (this.gen + 1) / 9)); // 每一代重新拼一條跑道，滑度的範圍慢慢放寬
       for (const d of this.pop) { d.sim = S.makeDog(d.genes, this.form, this.T); d.fit = 0; }
     }
-    // 跑一個固定時間步；整屆跑完回傳 true
+    // 跑一個固定時間步；整代跑完回傳 true
     step() {
       if (this.done) { for (const d of this.pop) S.step(d.sim, this.T); return true; }
       this.t += S.DT;
@@ -73,12 +74,12 @@
       this.done = true;
       for (const d of this.pop) {
         d.dist = d.sim.dist; d.fit = this.score(d.sim);
-        // 終點時還在跑的狗就停下來喘；被玩家碰過的成績已在 judge 裡扣掉
+        // 終點時還在跑的就停下來；被玩家碰過的成績已在 judge 裡扣掉
       }
       this.rank = this.pop.slice().sort((a, b) => b.fit - a.fit);
       this.champ = this.rank[0]; this.champ.wins++;
     }
-    // 評審規則：比誰遠，或只看誰撐最久沒跌倒
+    // 評分規則：比誰遠，或只看誰撐最久沒跌倒
     score(sim) {
       if (this.rule.goal === 'stand') return (sim.out && sim.out !== 'bored' ? sim.outT : LIMIT) - 0.02 * Math.abs(sim.dist);
       return S.fitness(sim);
@@ -88,7 +89,7 @@
       this.gen++;
       if (this.rule.plain) return this.nextPlain();
       if (this.champ.wins > 2) this.shake = Math.max(this.shake, 0.08); // 同一隻一直贏＝卡住了
-    const s0 = Math.max(0.045, 0.15 * Math.pow(0.93, this.gen)), wild = this.shake; // wild 只給四成的小孩，其他的穩穩微調
+    const s0 = Math.max(0.045, 0.15 * Math.pow(0.93, this.gen)), wild = this.shake; // wild 只給四成的下一代，其他的穩穩微調
       this.shake *= 0.72;
       const keep = 3;
       for (let i = 0; i < keep; i++) out.push(R[i]);
@@ -98,7 +99,7 @@
         out.push(this.child(a, b, s0 * Math.exp(r.gauss() * 0.6) + (out.length % 5 < 2 ? wild : 0)));
       }
       if (this.gen <= 4 || this.shake > 0.02) out[POP - 1] = this.stray();
-      // 族譜只留 6 代，免得開整天吃光記憶體
+      // 版本紀錄只留 6 代，免得開整天吃光記憶體
       for (const d of out) { let p = d, n = 0; while (p && n++ < 6) p = p.dad; if (p) p.dad = null; d.mom = null; }
       this.pop = out; this.start();
     }
@@ -122,15 +123,8 @@
     }
   }
 
-  const fullName = (d) => d.pre + '的' + d.sur + (d.nth > 1 ? ' ' + zh(d.nth) + '世' : '');
-  function zh(n) {
-    const c = '零一二三四五六七八九';
-    if (n < 10) return c[n];
-    if (n < 20) return '十' + (n % 10 ? c[n % 10] : '');
-    if (n < 100) return c[(n / 10) | 0] + '十' + (n % 10 ? c[n % 10] : '');
-    return String(n);
-  }
+  const fullName = (d) => d.pre + '的' + d.sur + (d.nth > 1 ? ' v' + d.nth : '');
 
-  const api = { POP, LIMIT, Evo, fullName, zh, newLook, NAME, PRE };
+  const api = { POP, LIMIT, Evo, fullName, newLook, NAME, PRE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.WobblyEvo = api;
 })(typeof self !== 'undefined' ? self : this);
