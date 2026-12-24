@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>歪狗演化場</title>
+<meta name="claude:search" content="歪狗演化場是一個瀏覽器小玩具：一群四腿歪狗從臉著地開始，一屆一屆自己學會跑步。玩家可以拉長狗腿、身體和頭，換成小山丘、溜冰場或廟口階梯，也可以用手指戳狗、推狗。每屆冠軍會插旗，還有名字、長相遺傳和族譜可以看。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e2452a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="field" aria-label="一群歪狗正在賽跑。點一下可以戳狗，按住拖曳可以推狗。"></canvas>
+
+  <header id="sign">
+    <h1>歪狗演化場</h1>
+    <p><span id="gen">第 0 屆</span><span id="far">還沒有狗會跑</span></p>
+  </header>
+
+  <div id="corner">
+    <button id="sound" type="button" aria-pressed="false" aria-label="聲音">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path class="fill" d="M4 12h6l8-7v22l-8-7H4z"/><path class="on" d="M22 11q4 5 0 10M25.5 7q7 9 0 18"/><path class="off" d="M22 12l7 8M29 12l-7 8"/></svg>
+    </button>
+    <button id="album" type="button" aria-label="看冠軍族譜"><canvas id="mug" width="176" height="150"></canvas><span id="mugname">冠軍從缺</span></button>
+  </div>
+
+  <p id="say" role="status" aria-live="polite"></p>
+</main>
+
+<section id="tray" aria-label="控制台">
+  <div class="places" role="group" aria-label="場地">
+    <button type="button" data-place="flat" aria-pressed="true"><svg viewBox="0 0 48 30" aria-hidden="true"><path fill="#dc6a45" d="M2 17h44v11H2z"/><path class="ln" d="M2 17h44v11H2zM2 22.5h44"/><path class="ln" d="M12 17V5l10 4-10 4"/></svg><span>操場</span></button>
+    <button type="button" data-place="hills" aria-pressed="false"><svg viewBox="0 0 48 30" aria-hidden="true"><path fill="#8cc152" class="ln" d="M2 28V20q8-14 16-4t14-4 14 6v10z"/></svg><span>小山丘</span></button>
+    <button type="button" data-place="ice" aria-pressed="false"><svg viewBox="0 0 48 30" aria-hidden="true"><path fill="#d6f1f3" class="ln" d="M2 18h44v10H2z"/><path class="ln" d="M9 24l7-3M26 25l9-4M22 4v11M17 6.5l10 6M27 6.5l-10 6"/></svg><span>溜冰場</span></button>
+    <button type="button" data-place="stairs" aria-pressed="false"><svg viewBox="0 0 48 30" aria-hidden="true"><path fill="#cbbfa8" class="ln" d="M2 28v-5h11v-6h11v-6h11V5h11v23z"/></svg><span>廟口階梯</span></button>
+  </div>
+
+  <div class="clay">
+    <label><b>腿</b><i>柯基</i><input id="leg" type="range" min="0.5" max="1.8" step="0.05" value="1" aria-label="腿長"><i>長頸鹿</i></label>
+    <label><b>身體</b><i>吐司</i><input id="body" type="range" min="0.6" max="2" step="0.05" value="1" aria-label="身體長度"><i>法國麵包</i></label>
+    <label><b>頭</b><i>花生</i><input id="head" type="range" min="0.6" max="2.4" step="0.05" value="1" aria-label="頭的大小"><i>大西瓜</i></label>
+  </div>
+
+  <div class="time">
+    <div class="speed" role="group" aria-label="速度">
+      <button type="button" data-speed="0" aria-pressed="false">停</button>
+      <button type="button" data-speed="0.35" aria-pressed="false">慢動作</button>
+      <button type="button" data-speed="1" aria-pressed="true">正常</button>
+      <button type="button" data-speed="4" aria-pressed="false">快轉</button>
+    </div>
+    <button type="button" id="leap">直接跳十屆</button>
+    <button type="button" id="fresh">換一批笨狗</button>
+  </div>
+</section>
+
+<div id="family" role="dialog" aria-modal="true" aria-labelledby="famtitle" hidden>
+  <div class="wall">
+    <button type="button" id="famclose" aria-label="關掉族譜"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    <h2 id="famtitle">祖宗牆</h2>
+    <p id="famnote"></p>
+    <div id="frames"></div>
+    <h3 id="kidtitle">場上的親戚</h3>
+    <div id="kids"></div>
+  </div>
+</div>
+
+<noscript>歪狗要開 JavaScript 才會跌倒。</noscript>
+<script src="js/sim.js"></script>
+<script src="js/evo.js"></script>
+<script src="js/art.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,335 @@
+/* 歪狗演化場：把模擬、插圖和玩家的手接在一起。 */
+(function () {
+  'use strict';
+  const S = window.WobblySim, E = window.WobblyEvo, A = window.WobblyArt;
+  const $ = (id) => document.getElementById(id);
+  const field = $('field'), c = field.getContext('2d');
+  const calmQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const any = (a) => a[(Math.random() * a.length) | 0];
+
+  const SHOUT = {
+    face: ['咚！', '臉！我的臉！', '噗嘰！', '嗚…', '用臉煞車', '嗷嗚～'],
+    flip: ['哇啊啊', '天地在轉', '翻車', '四腳朝天', '嗚嗚嗚'],
+    belly: ['啪嘰', '腿呢？', '軟腳蝦', '嗚…', '趴著也不錯'],
+    bored: ['Zzz', '不想跑了', '放空', '我是石頭', '下班'],
+    ufo: ['被外星人帶走'],
+  };
+  const OUCH = ['欸！', '幹嘛啦', '汪！？', '不要戳', '嗷！', '我要跟里長講'];
+  const START = {
+    0: ['第一次站起來，大家加油', '各就各位，預備，跌'],
+    early: ['上一屆跌最慢的狗，生了小狗', '會跑的留下來，不會的去吃便當', '狗還是歪的，請多包涵'],
+    late: ['今年的狗有在練', '請觀眾不要餵香腸', '跑道旁邊請勿停車', '跑輸的回家洗碗'],
+  };
+  const PLACE = { flat: '回到操場，地是平的，沒有藉口', hills: '換小山丘！會上坡不一定會下坡', ice: '地板結冰了，四隻腳各走各的', stairs: '廟口階梯，膝蓋保重' };
+  const BRAG = [[45, '比泳池還長'], [30, '超過一節捷運車廂'], [22, '快跟一節捷運車廂一樣長'], [12, '一台公車那麼長'], [8, '大概兩台車'], [4, '一台車那麼長'], [2, '一張雙人床'], [0, '大概一步半']];
+
+  let evo, W = 0, H = 0, dpr = 1, speed = 1, acc = 0, time = 0, hold = 0, rest = 0, last = 0;
+  let cam = { x: 0, y: 0, z: 100 }, cheer = 0, quake = 0, leap = null, place = 'flat';
+  let flags = [], record = null, lastChamp = null, bits = [], words = [], open = false;
+  const form = { leg: 1, body: 1, head: 1 };
+
+  /* ---------- 聲音（預設關） ---------- */
+  const snd = { on: false, ac: null, last: 0 };
+  function tone(type, f0, f1, dur, vol, when) {
+    const a = snd.ac, t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function play(what) {
+    if (!snd.on || !snd.ac) return;
+    const now = performance.now(); if (what !== 'win' && now - snd.last < 110) return; snd.last = now;
+    const p = 0.8 + Math.random() * 0.6;
+    if (what === 'face' || what === 'belly' || what === 'flip') { tone('sine', 170 * p, 45, 0.16, 0.25); tone('triangle', 720 * p, 260 * p, 0.42, 0.06, 0.1); }
+    else if (what === 'poke') { tone('sawtooth', 380 * p, 760 * p, 0.07, 0.08); tone('sawtooth', 760 * p, 300 * p, 0.09, 0.08, 0.07); }
+    else if (what === 'win') [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, 0.16, 0.05, i * 0.1));
+  }
+  $('sound').onclick = () => {
+    snd.on = !snd.on;
+    try { if (snd.on && !snd.ac) snd.ac = new (window.AudioContext || window.webkitAudioContext)(); if (snd.ac && snd.on) snd.ac.resume(); } catch (e) { snd.on = false; }
+    $('sound').setAttribute('aria-pressed', snd.on); play('poke');
+  };
+
+  /* ---------- 介面文字 ---------- */
+  let sayT = 0;
+  function say(text, secs) { $('say').textContent = text; sayT = secs || 3.2; }
+  const meters = (d) => Math.max(0, d).toFixed(1) + ' 公尺';
+  function hud() {
+    $('gen').textContent = '第 ' + evo.gen + ' 屆';
+    $('far').textContent = record ? '最遠 ' + meters(record.dist) : evo.gen ? '這裡還沒有紀錄' : '還沒有狗會跑';
+  }
+  const brag = (d) => (BRAG.find((b) => d >= b[0]) || BRAG[BRAG.length - 1])[1];
+
+  // 站好拍照
+  const POSE = new Float64Array(S.NG).fill(0.5);
+  POSE[1] = 0.62; POSE[2] = 0.44; POSE[5] = 0.22; POSE[6] = 0.18; POSE[18] = 0.6;
+  const LEVEL = S.makeTerrain('flat');
+  function portrait(cv, d, shape, champ, mood) {
+    const g = cv.getContext('2d'), w = cv.width, h = cv.height, f = shape || evo.form;
+    g.clearRect(0, 0, w, h);
+    const sim = S.makeDog(POSE, f, LEVEL), Q = sim.S;
+    const left = -Q.len / 2 - 0.42, right = sim.head.x + Q.head * 1.75, top = sim.head.y + Q.head * 2.1;
+    const z = Math.min(w * 0.94 / (right - left), h * 0.9 / (top + 0.05)), mid = (left + right) / 2;
+    const V = { z, X: (x) => w / 2 + (x - mid) * z, Y: (y) => h * 0.94 - (y - 0.06) * z };
+    g.fillStyle = 'rgba(43,33,28,.18)'; g.fillRect(0, h * 0.9, w, h);
+    A.dog(g, V, sim, d.look, { time: 1.32, mood: mood || 'proud', speed: 0, seed: 0, bib: champ, calm: true });
+  }
+  // 「八世」不要被拆成兩行
+  function naming(el, d) {
+    const [a, n] = E.fullName(d).split(' '); el.textContent = a;
+    if (n) { const s = document.createElement('span'); s.style.display = 'inline-block'; s.textContent = n; el.append(' ', s); }
+  }
+  function mug() {
+    if (!lastChamp) { $('mugname').textContent = '冠軍從缺'; const g = $('mug').getContext('2d'); g.clearRect(0, 0, 176, 150); g.fillStyle = A.INK; g.font = 'bold 74px ' + A.FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('？', 88, 80); return; }
+    portrait($('mug'), lastChamp, null, true); naming($('mugname'), lastChamp);
+  }
+
+  /* ---------- 祖宗牆 ---------- */
+  const EAR = ['尖耳朵', '垂耳朵', '蝙蝠大耳', '一立一垂的耳朵'], MARK = ['素面', '花斑', '背上披毯子', '斑馬條紋', '天生穿襪子'], TAIL = ['捲尾巴', '長鞭尾', '毛球尾', '短短尾'];
+  function figure(d, title, note, cls, size) {
+    const f = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption'), b = document.createElement('b');
+    cv.width = size; cv.height = Math.round(size * 0.84); if (cls) f.className = cls;
+    if (title) { cap.append(title); }
+    naming(b, d); cap.append(b, note); f.append(cv, cap); portrait(cv, d, null, cls === 'now', 'proud'); return f;
+  }
+  function kin(a, b) { let n = 0; for (const k of ['fur', 'fur2', 'ear', 'tail', 'mark']) if (a[k] === b[k]) n++; return n; }
+  function showFamily() {
+    const d = lastChamp, F = $('frames'), K = $('kids'); F.textContent = ''; K.textContent = '';
+    open = true; $('family').hidden = false; $('family').scrollTop = 0;
+    if (!d) { $('famnote').textContent = '牆上還沒有人。先等一隻狗跑贏再說。'; $('kidtitle').hidden = true; $('famclose').focus(); return; }
+    const line = [d]; while (line[line.length - 1].dad && line.length < 5) line.push(line[line.length - 1].dad);
+    const T = ['本屆冠軍', '阿爸', '阿公', '阿祖', '很老的祖先'];
+    line.slice().reverse().forEach((x, i) => { const k = line.length - 1 - i; F.append(figure(x, T[k], '跑了 ' + meters(x.dist), k ? '' : 'now', k ? 292 : 436)); });
+    if (line.length < 2) $('famnote').textContent = '路邊撿來的，爸媽不詳，但是很會跑。';
+    else $('famnote').textContent = '家傳特徵：' + EAR[d.look.ear] + '、' + TAIL[d.look.tail] + '、' + MARK[d.look.mark] + '。' + (kin(d.look, line[1].look) >= 4 ? '跟阿爸根本同一張臉。' : '跟阿爸有點像，又不太像。');
+    const rel = evo.pop.filter((x) => x !== d && x.sur === d.sur).slice(0, 8);
+    $('kidtitle').hidden = !rel.length; $('kidtitle').textContent = '場上姓「' + d.sur + '」的親戚';
+    for (const x of rel) K.append(figure(x, '', x.dad === d ? '冠軍的小孩' : '遠房親戚', '', 208));
+    $('famclose').focus();
+  }
+  function hideFamily() { open = false; $('family').hidden = true; $('album').focus(); }
+  $('album').onclick = showFamily; $('famclose').onclick = hideFamily;
+  $('family').addEventListener('click', (e) => { if (e.target.id === 'family') hideFamily(); });
+
+  /* ---------- 流程 ---------- */
+  function tidy(resetRecord) {
+    acc = 0; rest = 0; bits = []; words = [];
+    if (resetRecord) { flags = []; record = null; }
+    hud();
+  }
+  function newBunch() {
+    evo = new E.Evo((Math.random() * 1e9) | 0, form, place); lastChamp = null; leap = null; tidy(true); mug(); camHome();
+    say(any(START[0]), 3.5);
+  }
+  function camHome() { cam.x = camStart(); cam.y = 0; }
+  const camStart = () => W / cam.z * 0.5 - (W < 600 ? 1.35 : 2.3);
+  function changed(text) {
+    evo.change(form, place); leap = null; tidy(true); mug(); cam.x = camStart(); cam.y = 0; hold = 0.4; say(text, 3.5);
+  }
+  function finished(quiet) {
+    const w = evo.champ, far = evo.pop.reduce((a, b) => a.dist > b.dist ? a : b);
+    lastChamp = w;
+    const beat = !record || far.dist > record.dist + 0.25;
+    if (far.dist > 0.5 && beat) {
+      const old = record;
+      record = { dist: far.dist, name: E.fullName(far), gen: evo.gen, t: time };
+      if (old) flags.push({ x: old.dist, text: old.gen + '屆', t: -9 });
+      if (flags.length > 40) flags.shift();
+      if (!quiet) {
+        cheer = 1; play('win'); say('新紀錄！' + record.name + ' 跑了 ' + meters(far.dist) + '，' + brag(far.dist), 4);
+        if (!calmQ.matches) for (let i = 0; i < 70; i++) bits.push({ k: 1, x: cam.x + (Math.random() - 0.5) * W / cam.z, y: cam.y + H / cam.z * 0.6 + Math.random() * 1.5, vx: (Math.random() - 0.5) * 1.5, vy: -0.6 - Math.random(), t: 0, life: 3.4, col: any([A.RED, A.GOLD, A.BLUE, A.GREEN, A.WHITE]), r: Math.random() * 6 });
+      }
+    } else if (!quiet) say(evo.pop.every((d) => d.sim.out) ? '全員倒地。冠軍是倒最遠的' + E.fullName(w) : (w.wins > 1 ? E.fullName(w) + ' 衛冕成功' : '冠軍 ' + E.fullName(w) + '，' + meters(w.dist)), 3);
+    hud(); mug();
+  }
+  function nextRound() {
+    evo.next(); rest = 0; words = []; hud(); hold = 0.25;
+    if (evo.gen === 1 || Math.random() < 0.5) say(any(evo.gen < 6 ? START.early : START.late), 2.6);
+  }
+
+  function lane(i) { return (0.06 + 0.86 * ((i * 13) % E.POP) / (E.POP - 1)); }
+
+  function simulate(dt) {
+    if (hold > 0) { hold -= dt; return; }
+    acc += dt * speed;
+    let n = Math.min(60, Math.floor(acc / S.DT)); acc -= n * S.DT; if (acc > 0.1) acc = 0;
+    while (n-- > 0) {
+      const was = evo.done; evo.step();
+      if (evo.done) {
+        if (!was) { finished(false); rest = 0; }
+        rest += S.DT; if (rest > 1.6) { nextRound(); return; }
+      }
+    }
+    evo.pop.forEach((d, i) => { // 剛出事的狗
+      const s = d.sim; if (!s.out || s.seen) return; s.seen = true; s.seenAt = time;
+      const sx = X(s.head.x); if (sx < -40 || sx > W + 40) return;
+      play(s.out);
+      const wy = s.head.y + 0.3 + Math.random() * 0.3, px = X(s.head.x), py = Y(wy) + lane(i) * depth;
+      if (px > 40 && px < W - 40 && words.length < 7 && words.every((w) => Math.abs(X(w.x) - px) > (W < 600 ? 85 : 150) || Math.abs(Y(w.y) + w.l * depth - py) > 40)) words.push({ x: s.head.x, y: wy, l: lane(i), text: any(SHOUT[s.out]), col: s.out === 'bored' ? A.WHITE : any([A.GOLD, A.PINK, A.WHITE]), t: 0, rot: (Math.random() - 0.5) * 0.4 });
+      if (s.out !== 'bored') { puff(s.head.x, s.head.y - 0.1, lane(i), 7); if (!calmQ.matches) quake = Math.min(1, quake + 0.25); }
+    });
+  }
+  function puff(x, y, l, n) {
+    if (calmQ.matches) n = Math.min(n, 2);
+    for (let i = 0; i < n && bits.length < 220; i++) bits.push({ k: 0, x, y, l, vx: (Math.random() - 0.5) * 1.8, vy: Math.random() * 1.1, t: 0, life: 0.4 + Math.random() * 0.4, r: 0.04 + Math.random() * 0.07 });
+  }
+
+  // 快轉十屆：真的在算，只是不畫；每格最多算 13 毫秒，頁面不會卡住
+  function leaping() {
+    const until = performance.now() + 13;
+    while (performance.now() < until) {
+      for (let k = 0; k < 24 && !evo.done; k++) evo.step();
+      if (evo.done) {
+        finished(true); leap.page = time;
+        if (evo.gen >= leap.to) { const old = leap.from; leap = null; evo.next(); tidy(false); camHome(); cheer = record ? 1 : 0; hud(); say(record ? (old ? '十屆過去了。以前 ' + meters(old) + '，現在 ' : '十屆過去了，現在會跑 ') + meters(record.dist) : '十屆過去了，還是很歪', 4.5); return; }
+        evo.next();
+      }
+    }
+  }
+
+  /* ---------- 鏡頭 ---------- */
+  let baseY = 0, depth = 0;
+  const X = (x) => W / 2 + (x - cam.x) * cam.z, Y = (y) => baseY - (y - cam.y) * cam.z;
+  const zoom = () => Math.min(W / 5.5, H / 5.5, 140);
+  function camera(dt) {
+    const f = evo.form, size = Math.max(0.9, 0.34 * f.leg + 0.3 * f.body + 0.24 * f.head);
+    const want = zoom() / Math.pow(size, 0.75);
+    cam.z += (want - cam.z) * Math.min(1, dt * 5);
+    let lead = -9, who = null;
+    for (const d of evo.pop) if (!d.sim.out && d.sim.torso.x > lead) { lead = d.sim.torso.x; who = d; }
+    if (!who) for (const d of evo.pop) if (d.sim.dist > lead) { lead = d.sim.dist; who = d; }
+    const half = W / cam.z / 2, goal = Math.max(camStart(), lead - half * 0.42);
+    const k = 1 - Math.exp(-dt * (speed > 1 ? 7 : 3.6));
+    cam.x += (goal - cam.x) * k;
+    cam.y += (evo.T.height(cam.x + half * 0.3) - cam.y) * (1 - Math.exp(-dt * 3));
+    return who;
+  }
+
+  /* ---------- 畫面 ---------- */
+  function draw(dt) {
+    const calm = calmQ.matches, who = camera(dt), z = cam.z;
+    depth = Math.min(2.4 * z, H * 0.3); baseY = H - depth - 0.5 * z;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (quake > 0.01 && !calm) c.translate(Math.sin(time * 70) * quake * 4, Math.cos(time * 57) * quake * 3);
+    quake *= Math.exp(-dt * 7); cheer = Math.max(0, cheer - dt * 0.32);
+    const V = { X, Y, z, W, H, left: cam.x - W / 2 / z - 0.2, right: cam.x + W / 2 / z + 0.2 };
+    A.sky(c, W, H, baseY - 0.35 * z, cam.x, z, place, time, calm);
+    A.crowd(c, V, evo.T, place, calm ? 0 : cheer, calm ? 0 : time);
+    A.ground(c, V, evo.T, place, depth);
+    for (const f of flags) if (f.x > V.left - 1 && f.x < V.right) A.flag(c, X(f.x), Y(evo.T.height(f.x)) + 2, z, f.text, false, calm ? 0 : time, 1);
+    if (record && record.dist > V.left - 1.5 && record.dist < V.right) A.flag(c, X(record.dist), Y(evo.T.height(record.dist)) + 3, z, meters(record.dist), true, calm ? 0 : time, calm ? 1 : Math.min(1, (time - record.t) * 3 + 0.2));
+
+    const order = evo.pop.map((d, i) => ({ d, l: lane(i) })).sort((a, b) => a.l - b.l);
+    for (const o of order) {
+      const s = o.d.sim, x = s.torso.x; if (x < V.left - 1.6 || x > V.right + 1.6) continue;
+      const dy = o.l * depth, V2 = { z, X, Y: (y) => Y(y) + dy };
+      const gy = Y(evo.T.height(x)) + dy; c.fillStyle = 'rgba(43,33,28,.24)'; A.oval(c, X(x), gy + 2, (s.S.len * 0.5 + 0.22) * z, 0.055 * z); c.fill();
+      A.dog(c, V2, s, o.d.look, { time: calm ? time * 0.4 : time, mood: s.out || 'run', speed: s.torso.vx, seed: o.d.id, bib: o.d === lastChamp, calm, fresh: s.out && time - (s.seenAt || 0) < 4 });
+      if (!s.out && s.torso.vx > 1.4 && speed > 0 && Math.random() < 0.05) puff(x - s.S.len / 2, evo.T.height(x), o.l, 1);
+    }
+    // 領先的狗掛名牌
+    if (who && evo.t > 0.7) {
+      const i = evo.pop.indexOf(who), s = who.sim; tag(E.fullName(who), X(s.head.x), Y(s.head.y + s.S.head * 2.3 + 0.12) + lane(i) * depth);
+    }
+    for (const b of bits) {
+      b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.k) { c.save(); c.translate(X(b.x), Y(b.y)); c.rotate(b.r + b.t * 4); c.fillStyle = b.col; c.fillRect(-6, -4 * Math.cos(b.t * 7 + b.r), 12, 8 * Math.cos(b.t * 7 + b.r)); c.restore(); }
+      else { const q = b.t / b.life; c.fillStyle = A.THEME[place].dust; A.circ(c, X(b.x), Y(b.y) + b.l * depth, b.r * z * (0.7 + q) * Math.min(1, (1 - q) * 2.2)); c.fill(); }
+    }
+    bits = bits.filter((b) => b.t < b.life);
+    for (const w of words) { w.t += dt; const p = calm ? 1 : Math.min(1, w.t * 7), size = Math.max(17, Math.min(34, 0.25 * z)) * (p < 1 ? 0.5 + p * 0.7 : 1); A.shout(c, X(w.x), Y(w.y + (calm ? 0 : w.t * 0.22)) + w.l * depth, size, w.text, w.col, w.rot, Math.max(0, Math.min(1, (1.7 - w.t) * 3))); }
+    words = words.filter((w) => w.t < 1.7);
+    if (ptr.show) A.hand(c, ptr.x, ptr.y, W < 600 ? 0.8 : 1, ptr.down);
+  }
+  function tag(text, x, y) {
+    c.font = 'bold ' + Math.max(14, Math.min(19, cam.z * 0.15)) + 'px ' + A.FONT; const w = c.measureText(text).width + 16;
+    x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x)); y = Math.max(20, y);
+    c.fillStyle = A.INK; c.beginPath(); c.moveTo(x - 6, y + 10); c.lineTo(x + 6, y + 10); c.lineTo(x, y + 20); c.fill();
+    c.fillRect(x - w / 2, y - 13, w, 25); c.fillStyle = A.PAPER; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+    if (open || document.hidden) return;
+    if (sayT > 0 && (sayT -= dt) <= 0) $('say').textContent = '';
+    time += dt;
+    if (leap) {
+      leaping();
+      if (leap) { c.setTransform(dpr, 0, 0, dpr, 0, 0); A.sky(c, W, H, baseY, evo.gen * 3, cam.z, place, time, calmQ.matches); A.ground(c, { X, Y, z: cam.z, W, H, left: cam.x - W / 2 / cam.z, right: cam.x + W / 2 / cam.z }, evo.T, place, depth); A.calendar(c, W, H, evo.gen, Math.min(1, (time - leap.page) * 3), record ? '最遠 ' + meters(record.dist) : '還在跌', calmQ.matches); }
+      return;
+    }
+    if (speed > 0) simulate(dt);
+    draw(dt);
+  }
+
+  /* ---------- 手 ---------- */
+  const ptr = { x: 0, y: 0, down: false, show: false, sx: 0, sy: 0, moved: false, t: 0 };
+  const world = (x, y, l) => [cam.x + (x - W / 2) / cam.z, cam.y + (baseY + l * depth - y) / cam.z];
+  function touchDogs(x, y, ix, iy, reach, max, push) {
+    const list = evo.pop.map((d, i) => { const p = world(x, y, lane(i)); return { d, i, p, q: Math.hypot(d.sim.torso.x - p[0], (d.sim.torso.y - p[1]) * 1.3) }; }).sort((a, b) => a.q - b.q);
+    let n = 0;
+    for (const o of list) {
+      if (n >= max) break; const s = o.d.sim;
+      if (push && time - (s.pushed || -1) < 0.09) continue;
+      if (!S.poke(s, o.p[0], o.p[1], ix, iy, reach)) continue;
+      n++; s.pushed = time;
+      if (words.length < 9 && (!push || time - (s.yelp || -9) > 1.2)) { s.yelp = time; words.push({ x: s.head.x, y: s.head.y + 0.4, l: lane(o.i), text: any(OUCH), col: A.WHITE, t: 0, rot: (Math.random() - 0.5) * 0.3 }); }
+    }
+    if (n) play('poke');
+    return n;
+  }
+  const at = (e) => { const r = field.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  field.addEventListener('pointerdown', (e) => {
+    if (leap) return; [ptr.x, ptr.y] = at(e); ptr.sx = ptr.x; ptr.sy = ptr.y; ptr.down = ptr.show = true; ptr.moved = false; ptr.t = e.timeStamp; ptr.touch = e.pointerType !== 'mouse';
+    try { field.setPointerCapture(e.pointerId); } catch (_) { /* 沒差 */ }
+  });
+  field.addEventListener('pointermove', (e) => {
+    const [x, y] = at(e), dt = Math.max(4, e.timeStamp - ptr.t) / 1000, dx = x - ptr.x, dy = y - ptr.y;
+    ptr.show = true; ptr.x = x; ptr.y = y; ptr.t = e.timeStamp;
+    if (!ptr.down || leap) return;
+    if (Math.hypot(x - ptr.sx, y - ptr.sy) > 10) ptr.moved = true;
+    if (ptr.moved && speed > 0) { const lim = (v) => Math.max(-4.5, Math.min(4.5, v)); touchDogs(x, y, lim(dx / dt / cam.z * 0.6), lim(-dy / dt / cam.z * 0.6), ptr.touch ? 0.28 : 0.16, 6, true); }
+  });
+  const up = () => {
+    if (!ptr.down) return; ptr.down = false; if (ptr.touch) setTimeout(() => { if (!ptr.down) ptr.show = false; }, 260);
+    if (!ptr.moved && speed > 0 && !leap) { const n = touchDogs(ptr.x, ptr.y, Math.random() < 0.5 ? 1.6 : -1.6, 4.2, ptr.touch ? 0.34 : 0.2, 3, false); if (n && !calmQ.matches) quake = 0.6; }
+  };
+  field.addEventListener('pointerup', up); field.addEventListener('pointercancel', () => { ptr.down = ptr.show = false; });
+  field.addEventListener('pointerleave', () => { if (!ptr.down) ptr.show = false; });
+
+  /* ---------- 控制台 ---------- */
+  const press = (sel, el) => document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b === el));
+  document.querySelectorAll('[data-place]').forEach((b) => b.onclick = () => { if (place === b.dataset.place) return; place = b.dataset.place; press('[data-place]', b); changed(PLACE[place]); });
+  const setSpeed = (v) => { speed = v; document.querySelectorAll('[data-speed]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.speed === v)); };
+  document.querySelectorAll('[data-speed]').forEach((b) => b.onclick = () => setSpeed(+b.dataset.speed));
+  const TALK = {
+    leg: [[0.75, '腿縮水了，肚子快磨地'], [1.35, '普通的腿，普通的跌'], [9, '踩高蹺，風大請小心']],
+    body: [[0.8, '壓成吐司，前腳追後腳'], [1.4, '身材標準，跑姿不標準'], [9, '拉成法國麵包，轉彎請打燈']],
+    head: [[0.8, '頭變花生，想得比較少'], [1.4, '頭正常，想法不正常'], [9, '頭變西瓜，重心在臉上']],
+  };
+  for (const k of ['leg', 'body', 'head']) $(k).oninput = (e) => { form[k] = +e.target.value; changed(TALK[k].find((r) => form[k] < r[0])[1]); };
+  $('leap').onclick = () => {
+    if (leap) return; if (speed === 0) setSpeed(1);
+    if (evo.done) evo.next(); leap = { to: evo.gen + 9, from: record ? record.dist : 0, page: time }; words = []; bits = []; hold = 0; say('');
+  };
+  $('fresh').onclick = newBunch;
+  let before = 1;
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && open) hideFamily();
+    if (open && e.key === 'Tab') { e.preventDefault(); $('famclose').focus(); }
+    if (e.key === ' ' && !open && (e.target === document.body || e.target === field)) { e.preventDefault(); if (speed) { before = speed; setSpeed(0); } else setSpeed(before); }
+  });
+
+  function resize() {
+    const r = $('stage').getBoundingClientRect(); W = Math.max(200, r.width); H = Math.max(150, r.height); dpr = Math.min(2, window.devicePixelRatio || 1);
+    field.width = Math.round(W * dpr); field.height = Math.round(H * dpr);
+    cam.z = zoom();
+  }
+  window.addEventListener('resize', resize); if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage'));
+  resize(); newBunch(); cam.x = camStart(); requestAnimationFrame(frame);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mug());
+
+  // 測試用的小窗口
+  window.wobbly = { get evo() { return evo; }, get record() { return record; }, get cam() { return cam; }, get busy() { return !!leap; }, screen: (d) => { const i = evo.pop.indexOf(d); return [X(d.sim.torso.x), Y(d.sim.torso.y) + lane(i) * depth]; } };
+})();
