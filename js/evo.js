@@ -28,8 +28,10 @@
   }
 
   class Evo {
-    constructor(seed, form, terrain) {
+    // rule：做實驗用的規則。select 誰能生小孩、mut 突變幾倍、goal 比什麼、fresh 每屆都全部重抽
+    constructor(seed, form, terrain, rule) {
       this.r = S.rng(seed);
+      this.rule = Object.assign({ select: 'best', mut: 1, goal: 'far', plain: false }, rule);
       this.form = Object.assign({ leg: 1, body: 1, head: 1 }, form);
       this.T = S.makeTerrain(terrain || 'flat');
       this.gen = 0; this.uid = 0;
@@ -70,15 +72,21 @@
     finish() {
       this.done = true;
       for (const d of this.pop) {
-        d.dist = d.sim.dist; d.fit = S.fitness(d.sim);
+        d.dist = d.sim.dist; d.fit = this.score(d.sim);
         // 終點時還在跑的狗就停下來喘；被玩家碰過的成績已在 judge 裡扣掉
       }
       this.rank = this.pop.slice().sort((a, b) => b.fit - a.fit);
       this.champ = this.rank[0]; this.champ.wins++;
     }
+    // 評審規則：比誰遠，或只看誰撐最久沒跌倒
+    score(sim) {
+      if (this.rule.goal === 'stand') return (sim.out && sim.out !== 'bored' ? sim.outT : LIMIT) - 0.02 * Math.abs(sim.dist);
+      return S.fitness(sim);
+    }
     next() {
       const r = this.r, R = this.rank, out = [];
       this.gen++;
+      if (this.rule.plain) return this.nextPlain();
       if (this.champ.wins > 2) this.shake = Math.max(this.shake, 0.08); // 同一隻一直贏＝卡住了
     const s0 = Math.max(0.045, 0.15 * Math.pow(0.93, this.gen)), wild = this.shake; // wild 只給四成的小孩，其他的穩穩微調
       this.shake *= 0.72;
@@ -92,6 +100,18 @@
       if (this.gen <= 4 || this.shake > 0.02) out[POP - 1] = this.stray();
       // 族譜只留 6 代，免得開整天吃光記憶體
       for (const d of out) { let p = d, n = 0; while (p && n++ < 6) p = p.dad; if (p) p.dad = null; d.mom = null; }
+      this.pop = out; this.start();
+    }
+    // 對照實驗專用的換代：規則單純，各組只差一個條件
+    nextPlain() {
+      const r = this.r, R = this.rank, out = [], u = this.rule, best = u.select === 'best';
+      if (best) out.push(R[0], R[1], R[2]);
+      const s0 = Math.max(0.045, 0.15 * Math.pow(0.93, this.gen)) * u.mut;
+      while (out.length < POP) {
+        const a = best ? R[Math.min(6, (Math.pow(r(), 1.7) * 7) | 0)] : this.pop[(r() * POP) | 0], b = best ? R[(r() * 7) | 0] : this.pop[(r() * POP) | 0];
+        out.push(this.child(a, b, s0));
+      }
+      for (const d of out) { d.dad = d.mom = null; }
       this.pop = out; this.start();
     }
     change(form, terrain) {

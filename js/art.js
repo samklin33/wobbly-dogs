@@ -1,52 +1,58 @@
-/* 歪狗演化場：全部用程式畫的插圖。風格是套色沒對準的里民運動會海報。 */
+/* 歪狗演化場：全部用程式畫的插圖。風格是小學生的蠟筆畫，貼在自然習作上。 */
 (function (root) {
   'use strict';
-  const INK = '#2b211c', PAPER = '#fbeecb', RED = '#e2452a', GOLD = '#f4b52e', GREEN = '#2e8b57', BLUE = '#2459a6', PINK = '#f3a0a2', WHITE = '#fffaf0';
-  const FUR = ['#eeb044', '#574840', '#fff6e3', '#b0643a', '#93b3b5', '#f2a79d', '#8dbb66', '#dc5a34'];
-  const FUR_DARK = ['#c98a24', '#3a2e29', '#dccfb4', '#824423', '#6b8c90', '#cf7d74', '#67944a', '#ab3c1d'];
-  const FONT = '"Huninn","jf-openhuninn","PingFang TC","Microsoft JhengHei","Noto Sans TC","WenQuanYi Zen Hei",sans-serif';
+  const INK = '#2c3566', PAPER = '#ffffff', RED = '#ee3f55', GOLD = '#ffd22e', GREEN = '#3bb273', BLUE = '#3f7fe0', PINK = '#ffa9c0', WHITE = '#ffffff';
+  const FUR = ['#ffb938', '#6b6f9c', '#ffffff', '#c98352', '#8fc9ea', '#ff9fb6', '#9bd65c', '#ff7c4d'];
+  const FUR_DARK = ['#e2932a', '#4e5282', '#dfe4f2', '#a2623a', '#64a6cf', '#e87896', '#76b33f', '#dc5a34'];
+  const FONT = '"Iansui","BiauKai","DFKai-SB","PingFang TC","Microsoft JhengHei","Noto Sans TC","WenQuanYi Zen Hei",sans-serif';
   const TAU = Math.PI * 2;
   const hash = (n) => { let x = Math.imul((n | 0) ^ 0x5bd1e995, 0x27d4eb2d); x ^= x >>> 15; x = Math.imul(x, 0x85ebca6b); x ^= x >>> 13; return (x >>> 0) / 4294967296; };
   const circ = (c, x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, TAU); };
   const oval = (c, x, y, a, b, t) => { c.beginPath(); c.ellipse(x, y, a, b, t || 0, 0, TAU); };
 
   const THEME = {
-    flat: { sky: '#f9dfa4', sun: RED, far: '#a9d2bd', mid: '#5fae92', top: '#dc6a45', lane: '#f7c9a6', front: '#a83f25', edge: '#fff3dc', dust: '#eab08d' },
-    hills: { sky: '#c9e8dc', sun: GOLD, far: '#94cfa0', mid: '#4f9f68', top: '#8cc152', lane: '#a9d670', front: '#4d7d2c', edge: '#e2f3b4', dust: '#c9e39a' },
-    ice: { sky: '#f7cfc6', sun: '#fff6e3', far: '#f2aaa6', mid: '#d9767a', top: '#d6f1f3', lane: '#f4fdfd', front: '#7fbcc9', edge: '#ffffff', dust: '#ffffff' },
-    stairs: { sky: '#f6c667', sun: '#fff0c2', far: '#e58a4f', mid: '#c4512f', top: '#cbbfa8', lane: '#e2d8c3', front: '#85745f', edge: '#f4ecdb', dust: '#e2d8c3' },
+    flat: { sky: '#bfe6fb', far: '#b6e39a', mid: '#7fce74', top: '#ff9e78', lane: '#ffffff', front: '#8fd873', edge: '#2c3566', dust: '#ffd9c4' },
+    hills: { sky: '#cdeefc', far: '#c6ea9d', mid: '#8bd277', top: '#a4e070', lane: '#c9f09b', front: '#6cc063', edge: '#2c3566', dust: '#e3f8c0' },
+    ice: { sky: '#dcd9fb', far: '#c3cdf6', mid: '#9fb6ee', top: '#e4f7ff', lane: '#ffffff', front: '#a5dcf2', edge: '#2c3566', dust: '#ffffff' },
+    stairs: { sky: '#ffe6a6', far: '#ffcf87', mid: '#f7a96b', top: '#ded8ee', lane: '#f1edfa', front: '#b9b0d6', edge: '#2c3566', dust: '#ffffff' },
   };
-  const SIGNS = ['阿珠麵店', '老王輪胎', '歡迎里長蒞臨', '禁止餵香腸', '跌倒不收費', '好狗命銀樓', '大腿海產', '安全第一', '慢慢來比較快', '本里零貓咪'];
+  const SIGNS = ['三年二班', '先猜再做', '跌倒不扣分', '狗也要對照組', '下課十分鐘', '一次不算數', '失敗也是結果', '禁止偷改數據', '慢慢來比較快', '請寫姓名座號'];
 
-  let dots = null;
+  // 蠟筆塗過去的斜線，和圖畫紙露白的顆粒
+  let dots = null, paper = null;
+  const mk = (w, h) => { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; };
   function halftone(c) {
     if (dots) return dots;
-    const k = document.createElement('canvas'); k.width = k.height = 10;
-    const g = k.getContext('2d'); g.fillStyle = 'rgba(43,33,28,.16)';
-    circ(g, 2.5, 2.5, 1.5); g.fill(); circ(g, 7.5, 7.5, 1.5); g.fill();
+    const k = mk(98, 196), g = k.getContext('2d');
+    for (let i = 0; i < 14; i++) {
+      const x = i * 7, w = 1.5 + hash(i + 14) * 2.5; g.strokeStyle = hash(i * 3 + 90) < 0.5 ? 'rgba(255,255,255,.34)' : 'rgba(44,53,102,.055)'; g.lineWidth = w;
+      for (const q of [-196, -98, 0, 98]) { g.beginPath(); g.moveTo(x + q - 2, 200); g.lineTo(x + q + 100, -4); g.stroke(); }
+    }
     return (dots = c.createPattern(k, 'repeat'));
+  }
+  function grain(c, W, H) {
+    if (!paper) {
+      const k = mk(180, 180), g = k.getContext('2d'); g.fillStyle = '#fff';
+      for (let i = 0; i < 1500; i++) { g.globalAlpha = 0.12 + hash(i) * 0.4; g.fillRect(hash(i + 4000) * 180, hash(i + 9000) * 180, 1 + hash(i + 100) * 1.6, 1 + hash(i + 200) * 1.2); }
+      paper = c.createPattern(k, 'repeat');
+    }
+    c.fillStyle = paper; c.fillRect(0, 0, W, H);
   }
 
   /* ---------- 背景 ---------- */
   function sky(c, W, H, horizon, cam, z, kind, time, calm) {
-    const T = THEME[kind];
-    c.fillStyle = T.sky; c.fillRect(0, 0, W, H);
-    const u = Math.min(1.25, Math.max(0.62, H / 640)), sx = W * 0.74, sy = horizon * 0.36, r = 92 * u;
-    // 太陽放射線，像舊海報
-    c.save(); c.globalAlpha = 0.28; c.fillStyle = kind === 'ice' ? '#fff' : '#fff6da';
-    const spin = calm ? 0 : time * 0.02;
-    for (let i = 0; i < 14; i++) {
-      const a = i / 14 * TAU + spin, R = W + H;
-      c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(a) * R, sy + Math.sin(a) * R); c.lineTo(sx + Math.cos(a + 0.2) * R, sy + Math.sin(a + 0.2) * R); c.fill();
-    }
-    c.restore();
-    c.fillStyle = T.sun; circ(c, sx, sy, r); c.fill();
-    c.fillStyle = halftone(c); circ(c, sx + 5, sy + 5, r); c.fill();
-    // 雲
+    const T = THEME[kind], u = Math.min(1.25, Math.max(0.62, H / 640));
+    c.fillStyle = T.sky; c.fillRect(0, 0, W, H); c.fillStyle = halftone(c); c.fillRect(0, 0, W, H);
+    // 小朋友的太陽：永遠躲在角落，光芒一根一根畫
+    const r = 84 * u, spin = calm ? 0 : Math.sin(time * 0.8) * 0.05;
+    c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#ff9d2e'; c.lineWidth = 7 * u;
+    for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI / 2 + spin, L = i % 2 ? 1.62 : 1.42; c.beginPath(); c.moveTo(Math.cos(a) * r * 1.18, Math.sin(a) * r * 1.18); c.lineTo(Math.cos(a + 0.03) * r * L, Math.sin(a + 0.03) * r * L); c.stroke(); }
+    c.fillStyle = GOLD; circ(c, 0, 0, r); c.fill(); c.fillStyle = halftone(c); c.fill(); c.lineWidth = 4 * u; c.stroke();
+    // 雲：只描邊，裡面留白
     for (let i = 0; i < 4; i++) {
-      const w = 300, span = W + w * 2, x = ((hash(i + 5) * span + i * 340 - cam * z * 0.06 + (calm ? 0 : time * 6)) % span + span) % span - w, y = horizon * (0.1 + 0.13 * i);
-      c.fillStyle = WHITE; c.beginPath();
-      c.ellipse(x, y, 52 * u, 15 * u, 0, 0, TAU); c.ellipse(x + 26 * u, y - 13 * u, 28 * u, 18 * u, 0, 0, TAU); c.ellipse(x - 18 * u, y - 9 * u, 22 * u, 13 * u, 0, 0, TAU); c.fill();
+      const w = 300, span = W + w * 2, x = ((hash(i + 5) * span + i * 340 - cam * z * 0.06 + (calm ? 0 : time * 6)) % span + span) % span - w, y = horizon * (0.16 + 0.12 * i), k = u * (0.8 + hash(i + 3) * 0.5);
+      c.beginPath(); c.moveTo(x - 50 * k, y + 12 * k); c.bezierCurveTo(x - 76 * k, y - 14 * k, x - 36 * k, y - 26 * k, x - 26 * k, y - 14 * k); c.bezierCurveTo(x - 16 * k, y - 46 * k, x + 24 * k, y - 40 * k, x + 24 * k, y - 16 * k); c.bezierCurveTo(x + 52 * k, y - 30 * k, x + 72 * k, y + 2 * k, x + 48 * k, y + 13 * k); c.closePath();
+      c.fillStyle = WHITE; c.fill(); c.strokeStyle = '#7fb9e6'; c.lineWidth = 3.5 * u; c.stroke();
     }
     hillsLayer(c, W, horizon, cam * z * 0.12, T.far, 118 * u, 0.0042 / u, 1);
     hillsLayer(c, W, horizon, cam * z * 0.22, T.mid, 64 * u, 0.0075 / u, 7);
@@ -61,39 +67,25 @@
     c.lineTo(W, base + 60); c.closePath(); c.fillStyle = col; c.fill();
     c.fillStyle = halftone(c); c.fill();
   }
-  // 鐵皮屋、水塔、檳榔樹
+  // 三角形加正方形的房子、棒棒糖樹
   function town(c, W, base, off, u, kind) {
-    const step = 118 * u, i0 = Math.floor(off / step) - 1, n = Math.ceil(W / step) + 3;
-    c.lineWidth = 2.5; c.strokeStyle = INK; c.lineJoin = 'round'; c.lineCap = 'round';
+    const step = 128 * u, i0 = Math.floor(off / step) - 1, n = Math.ceil(W / step) + 3;
+    c.lineWidth = 3; c.strokeStyle = INK; c.lineJoin = 'round'; c.lineCap = 'round';
     for (let i = i0; i < i0 + n; i++) {
       const h = hash(i * 13 + 3), x = i * step - off, y = base + 14;
-      if (h < 0.42) {
-        const w = 82 * u, ht = (44 + hash(i) * 52) * u, col = ['#fbe3b1', '#9fd0c5', '#f1a48d', '#fff4dc'][(hash(i + 9) * 4) | 0];
-        c.fillStyle = col; c.fillRect(x + 3, y - ht + 3, w, ht + 30); c.strokeRect(x, y - ht, w, ht + 30);
-        c.fillStyle = ['#e2452a', '#2459a6', '#2e8b57'][(hash(i + 31) * 3) | 0];
-        c.beginPath(); c.moveTo(x - 7 * u, y - ht); c.lineTo(x + w * 0.3, y - ht - 20 * u); c.lineTo(x + w + 7 * u, y - ht); c.closePath(); c.fill(); c.stroke();
-        c.fillStyle = INK;
-        for (let k = 0; k < 2; k++) c.fillRect(x + (14 + k * 32) * u, y - ht + 14 * u, 17 * u, 15 * u);
-        if (h < 0.24) { // 不鏽鋼水塔
-          const tx = x + w * 0.76, ty = y - ht - 12 * u;
-          c.fillStyle = '#dfe6e2'; c.beginPath(); c.rect(tx - 10 * u, ty - 22 * u, 20 * u, 22 * u); c.fill(); c.stroke();
-          c.beginPath(); c.ellipse(tx, ty - 22 * u, 10 * u, 5 * u, 0, Math.PI, 0); c.fill(); c.stroke();
-          c.beginPath(); c.moveTo(tx - 8 * u, ty); c.lineTo(tx - 8 * u, ty + 11 * u); c.moveTo(tx + 8 * u, ty); c.lineTo(tx + 8 * u, ty + 12 * u); c.stroke();
-        }
-      } else if (h < 0.85) {
-        for (let k = 0; k < (h < 0.6 ? 1 : 2); k++) palm(c, x + (30 + k * 38) * u, y + 20, (92 + hash(i * 3 + k) * 60) * u, u, kind);
+      if (h < 0.4) {
+        const w = 74 * u, ht = (46 + hash(i) * 34) * u, col = ['#fff3b0', '#ffc6d5', '#c6e7ff', '#ffffff'][(hash(i + 9) * 4) | 0], roof = [RED, BLUE, '#ff9d2e'][(hash(i + 31) * 3) | 0];
+        if (h < 0.22) { c.fillStyle = roof; c.beginPath(); c.rect(x + w * 0.68, y - ht - 40 * u, 12 * u, 32 * u); c.fill(); c.stroke(); }
+        c.fillStyle = col; c.beginPath(); c.rect(x, y - ht, w, ht + 30); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(x - 11 * u, y - ht + 1); c.lineTo(x + w * 0.48, y - ht - 42 * u); c.lineTo(x + w + 11 * u, y - ht - 2); c.closePath(); c.fillStyle = roof; c.fill(); c.fillStyle = halftone(c); c.fill(); c.stroke();
+        c.fillStyle = GOLD; c.beginPath(); c.rect(x + w * 0.27, y - ht + 11 * u, 32 * u, 24 * u); c.fill(); c.moveTo(x + w * 0.27 + 16 * u, y - ht + 11 * u); c.lineTo(x + w * 0.27 + 16 * u, y - ht + 35 * u); c.stroke();
+      } else if (h < 0.86) for (let k = 0; k < (h < 0.62 ? 1 : 2); k++) {
+        const tx = x + (30 + k * 52) * u, th = (54 + hash(i * 3 + k) * 34) * u, tr = (25 + hash(i * 5 + k) * 10) * u;
+        c.fillStyle = '#c98352'; c.beginPath(); c.rect(tx - 6 * u, y - th, 12 * u, th + 20); c.fill(); c.stroke();
+        c.beginPath(); for (let q = 0; q <= 40; q++) { const a = q / 40 * TAU, rr = tr * (1 + 0.09 * Math.sin(a * 8 + i)); c.lineTo(tx + Math.cos(a) * rr, y - th - tr * 0.5 + Math.sin(a) * rr); } c.closePath();
+        c.fillStyle = kind === 'ice' ? '#ffffff' : kind === 'stairs' ? '#ff9d5c' : '#4cb95e'; c.fill(); c.fillStyle = halftone(c); c.fill(); c.stroke();
       }
     }
-  }
-  function palm(c, x, y, h, u, kind) {
-    c.save(); c.lineWidth = 7 * u; c.strokeStyle = INK; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 5 * u, y - h / 2, x, y - h); c.stroke();
-    c.lineWidth = 3 * u; c.strokeStyle = '#e8d3a0'; c.stroke();
-    c.fillStyle = kind === 'ice' ? '#fff' : '#2e7d4f'; c.strokeStyle = INK; c.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
-      const a = Math.PI + (i + 0.5) / 6 * Math.PI, L = 34 * u, ex = x + Math.cos(a) * L, ey = y - h + Math.sin(a) * L * 0.7 + 10 * u;
-      c.beginPath(); c.moveTo(x, y - h); c.quadraticCurveTo(x + Math.cos(a) * L * 0.6, y - h + Math.sin(a) * L - 5 * u, ex, ey); c.quadraticCurveTo(x + Math.cos(a) * L * 0.4, y - h + Math.sin(a) * L * 0.35, x, y - h); c.fill(); c.stroke();
-    }
-    c.restore();
   }
 
   /* ---------- 觀眾和布條 ---------- */
@@ -108,17 +100,17 @@
       const cloth = [RED, BLUE, GREEN, GOLD, PINK, '#7a4b8c', WHITE][(hash(i + 200) * 7) | 0], skin = ['#f6cfa4', '#e9b483', '#fbdcb8'][(hash(i + 8) * 3) | 0];
       if (cheer > 0.1 && h > 0.45) { c.lineWidth = z * 0.075; c.beginPath(); c.moveTo(x - r, y + r * 1.6); c.lineTo(x - r * 1.7, y - r * 1.2); c.moveTo(x + r, y + r * 1.6); c.lineTo(x + r * 1.7, y - r * 1.2); c.stroke(); c.lineWidth = z * 0.035; c.strokeStyle = skin; c.stroke(); c.strokeStyle = INK; c.lineWidth = Math.max(1.5, z * 0.022); }
       c.fillStyle = cloth; c.beginPath(); c.ellipse(x, y + r * 2.5, r * 1.25, r * 1.6, 0, 0, TAU); c.fill(); c.stroke();
-      const t = (hash(i + 40) * 5) | 0;
-      if (t === 0) { c.fillStyle = '#4b3a33'; for (let k = 0; k < 7; k++) { const a = Math.PI * (0.9 + k / 6 * 1.2); circ(c, x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95, r * 0.42); c.fill(); } } // 阿姨捲捲頭
+      const t = [2, 2, 0, 3, 2][(hash(i + 40) * 5) | 0];
+      if (t === 0) { c.fillStyle = '#5a3f36'; for (let k = 0; k < 7; k++) { const a = Math.PI * (0.9 + k / 6 * 1.2); circ(c, x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95, r * 0.42); c.fill(); } } // 捲捲頭
       c.fillStyle = skin; circ(c, x, y, r); c.fill(); c.stroke();
       if (t === 1) { c.fillStyle = '#f0d58a'; oval(c, x, y - r * 0.55, r * 1.65, r * 0.32); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x - r * 0.9, y - r * 0.6); c.lineTo(x, y - r * 1.7); c.lineTo(x + r * 0.9, y - r * 0.6); c.fill(); c.stroke(); } // 斗笠
-      if (t === 2) { c.fillStyle = [RED, GREEN, BLUE][(h * 97 | 0) % 3]; c.beginPath(); c.arc(x, y - r * 0.25, r * 0.98, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x, y - r * 0.25); c.lineTo(x + r * 1.6, y - r * 0.2); c.stroke(); } // 選舉帽
+      if (t === 2) { c.fillStyle = GOLD; c.beginPath(); c.arc(x, y - r * 0.25, r * 0.98, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x, y - r * 0.25); c.lineTo(x + r * 1.6, y - r * 0.2); c.stroke(); } // 小黃帽
       if (t === 3) { c.fillStyle = INK; c.beginPath(); c.arc(x, y - r * 0.15, r, Math.PI * 1.02, -0.05); c.quadraticCurveTo(x, y - r * 0.5, x - r, y - r * 0.15); c.fill(); }
       c.fillStyle = INK; const look = r * 0.12;
       circ(c, x - r * 0.35 + look, y, r * 0.11); c.fill(); circ(c, x + r * 0.35 + look, y, r * 0.11); c.fill();
       c.beginPath(); if (cheer > 0.1) { c.ellipse(x + look, y + r * 0.45, r * 0.25, r * 0.28, 0, 0, TAU); c.fillStyle = '#b3352a'; c.fill(); } else c.arc(x + look, y + r * 0.3, r * 0.22, 0.2, Math.PI - 0.2); c.stroke();
     }
-    // 贊助商布條
+    // 班級布條
     const L = 2.6, j0 = Math.floor(V.left / L), j1 = Math.ceil(V.right / L);
     for (let j = j0; j <= j1; j++) {
       const a = j * L, b = a + L - 0.06, ha = T.height(a), hb = T.height(b);
@@ -147,14 +139,14 @@
     };
     c.beginPath(); line(D); c.lineTo(X(V.right + 1), H + 5); c.lineTo(X(V.left - 1), H + 5); c.closePath(); c.fillStyle = K.front; c.fill();
     c.fillStyle = halftone(c); c.fill();
-    band(0, D, K.top);
+    band(0, D, K.top); c.fillStyle = halftone(c); c.fill();
     c.lineJoin = 'round';
     c.strokeStyle = K.lane; c.lineWidth = Math.max(2, V.z * 0.03);
     for (let k = 1; k < 4; k++) { c.beginPath(); line(D * k / 4); c.stroke(); }
     const x0 = Math.floor(V.left), n = Math.ceil(V.right);
     for (let x = x0; x <= n; x++) for (let k = 0; k < 3; k++) {
       const h = hash(x * 31 + k * 7), wx = x + h, py = Y(T.height(wx)) + D * (0.1 + 0.8 * hash(x * 17 + k));
-      if (kind === 'hills') { c.strokeStyle = '#4d7d2c'; c.lineWidth = 2; c.beginPath(); const g = V.z * 0.05; c.moveTo(X(wx) - g, py - g); c.lineTo(X(wx), py); c.lineTo(X(wx) + g, py - g * 1.3); c.stroke(); }
+      if (kind === 'hills') { c.strokeStyle = '#5cad4e'; c.lineWidth = 2; c.beginPath(); const g = V.z * 0.05; c.moveTo(X(wx) - g, py - g); c.lineTo(X(wx), py); c.lineTo(X(wx) + g, py - g * 1.3); c.stroke(); }
       else if (kind === 'ice') { c.strokeStyle = '#a5d8e0'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(X(wx), py); c.lineTo(X(wx) + V.z * (0.1 + 0.3 * h), py - V.z * 0.05); c.stroke(); }
       else { c.fillStyle = K.front; c.globalAlpha = 0.35; oval(c, X(wx), py, V.z * 0.03, V.z * 0.012); c.fill(); c.globalAlpha = 1; }
     }
@@ -225,7 +217,7 @@
     if (look.mark === 1) for (let k = 0; k < 5; k++) { oval(c, -hl + (k + 0.3) / 4.4 * hl * 2, (k % 2 ? 0.45 : -0.45) * r, r * 0.36, r * 0.27, k); c.fill(); }
     if (look.mark === 2) { oval(c, -hl * 0.1, -r * 1.0, hl * 0.85 + r * 0.2, r * 0.85); c.fill(); }
     if (look.mark === 3) for (let k = -4; k < 5; k++) { c.save(); c.translate(k * r * 0.72, 0); c.rotate(0.25); c.fillRect(-r * 0.13, -r * 1.4, r * 0.26, r * 2.8); c.restore(); }
-    c.fillStyle = 'rgba(43,33,28,.13)'; oval(c, 0, r * 1.15, hl + r, r * 0.55); c.fill();
+    c.fillStyle = 'rgba(44,53,102,.13)'; oval(c, 0, r * 1.15, hl + r, r * 0.55); c.fill();
     c.restore();
     shape(); c.strokeStyle = INK; c.lineWidth = ol; c.stroke();
     c.restore();
@@ -307,7 +299,7 @@
   // 撕日曆（快轉十屆時用）
   function calendar(c, W, H, num, phase, note, calm) {
     const w = Math.min(230, W * 0.56), h = w * 1.22, x = (W - w) / 2, y = Math.max(10, (H - h) / 2 - 8);
-    c.fillStyle = 'rgba(251,238,203,.62)'; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(0, 0, W, H);
     c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = 4;
     const page = (n, dx, dy, rot, a) => {
       c.save(); c.globalAlpha = a; c.translate(x + w / 2 + dx, y + h / 2 + dy); c.rotate(rot); c.fillStyle = WHITE; c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.fill(); c.stroke();
@@ -318,8 +310,8 @@
     page(num, 0, 0, 0, 1);
     if (!calm) page(num - 1 < 0 ? 0 : num - 1, phase * w * 0.7, -phase * phase * h * 0.5, phase * 0.9, 1 - phase);
     c.fillStyle = RED; c.beginPath(); c.rect(x - 6, y - 14, w + 12, h * 0.17); c.fill(); c.stroke();
-    c.fillStyle = WHITE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold ${w * 0.095}px ${FONT}`; c.fillText('狗 日 子 過 很 快', W / 2, y - 14 + h * 0.085);
+    c.fillStyle = WHITE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold ${w * 0.095}px ${FONT}`; c.fillText('暑 假 過 很 快', W / 2, y - 14 + h * 0.085);
   }
 
-  root.WobblyArt = { INK, PAPER, RED, GOLD, GREEN, BLUE, PINK, WHITE, FUR, THEME, FONT, hash, sky, crowd, ground, flag, dog, shout, star, hand, calendar, oval, circ };
+  root.WobblyArt = { grain, INK, PAPER, RED, GOLD, GREEN, BLUE, PINK, WHITE, FUR, THEME, FONT, hash, sky, crowd, ground, flag, dog, shout, star, hand, calendar, oval, circ };
 })(window);

@@ -14,17 +14,18 @@
     bored: ['Zzz', '不想跑了', '放空', '我是石頭', '下班'],
     ufo: ['被外星人帶走'],
   };
-  const OUCH = ['欸！', '幹嘛啦', '汪！？', '不要戳', '嗷！', '我要跟里長講'];
+  const OUCH = ['欸！', '幹嘛啦', '汪！？', '不要戳', '嗷！', '我要跟老師講'];
   const START = {
     0: ['第一次站起來，大家加油', '各就各位，預備，跌'],
-    early: ['上一屆跌最慢的狗，生了小狗', '會跑的留下來，不會的去吃便當', '狗還是歪的，請多包涵'],
-    late: ['今年的狗有在練', '請觀眾不要餵香腸', '跑道旁邊請勿停車', '跑輸的回家洗碗'],
+    early: ['上一屆跌最慢的狗，生了小狗', '會跑的留下來生小孩，不會的去吃便當', '狗還是歪的，請多包涵'],
+    late: ['今年的狗有在練', '請同學不要餵香腸', '跑道旁邊請勿停車', '跑輸的回家洗碗'],
   };
-  const PLACE = { flat: '回到操場，地是平的，沒有藉口', hills: '換小山丘！會上坡不一定會下坡', ice: '地板結冰了，四隻腳各走各的', stairs: '廟口階梯，膝蓋保重' };
+  const PLACE = { flat: '回到操場，地是平的，沒有藉口', hills: '換小山丘！會上坡不一定會下坡', ice: '地板結冰了，四隻腳各走各的', stairs: '爬樓梯，膝蓋保重' };
   const BRAG = [[45, '比泳池還長'], [30, '超過一節捷運車廂'], [22, '快跟一節捷運車廂一樣長'], [12, '一台公車那麼長'], [8, '大概兩台車'], [4, '一台車那麼長'], [2, '一張雙人床'], [0, '大概一步半']];
 
   let evo, W = 0, H = 0, dpr = 1, speed = 1, acc = 0, time = 0, hold = 0, rest = 0, last = 0;
   let cam = { x: 0, y: 0, z: 100 }, cheer = 0, quake = 0, leap = null, place = 'flat';
+  let history = [], duel = null, rule = null; // rule：從實驗課借來的那組狗
   let flags = [], record = null, lastChamp = null, bits = [], words = [], open = false;
   const form = { leg: 1, body: 1, head: 1 };
 
@@ -55,7 +56,7 @@
   function say(text, secs) { $('say').textContent = text; sayT = secs || 3.2; }
   const meters = (d) => Math.max(0, d).toFixed(1) + ' 公尺';
   function hud() {
-    $('gen').textContent = '第 ' + evo.gen + ' 屆';
+    $('gen').textContent = '第 ' + evo.gen + ' 屆'; $('rule').hidden = !rule; $('rule').textContent = rule || '';
     $('far').textContent = record ? '最遠 ' + meters(record.dist) : evo.gen ? '這裡還沒有紀錄' : '還沒有狗會跑';
   }
   const brag = (d) => (BRAG.find((b) => d >= b[0]) || BRAG[BRAG.length - 1])[1];
@@ -71,7 +72,7 @@
     const left = -Q.len / 2 - 0.42, right = sim.head.x + Q.head * 1.75, top = sim.head.y + Q.head * 2.1;
     const z = Math.min(w * 0.94 / (right - left), h * 0.9 / (top + 0.05)), mid = (left + right) / 2;
     const V = { z, X: (x) => w / 2 + (x - mid) * z, Y: (y) => h * 0.94 - (y - 0.06) * z };
-    g.fillStyle = 'rgba(43,33,28,.18)'; g.fillRect(0, h * 0.9, w, h);
+    g.fillStyle = 'rgba(44,53,102,.18)'; g.fillRect(0, h * 0.9, w, h);
     A.dog(g, V, sim, d.look, { time: 1.32, mood: mood || 'proud', speed: 0, seed: 0, bib: champ, calm: true });
   }
   // 「八世」不要被拆成兩行
@@ -118,15 +119,34 @@
     hud();
   }
   function newBunch() {
-    evo = new E.Evo((Math.random() * 1e9) | 0, form, place); lastChamp = null; leap = null; tidy(true); mug(); camHome();
+    duel = null; rule = null; history = []; evo = new E.Evo((Math.random() * 1e9) | 0, form, place); lastChamp = null; tell(); leap = null; tidy(true); mug(); camHome();
     say(any(START[0]), 3.5);
   }
   function camHome() { cam.x = camStart(); cam.y = 0; }
   const camStart = () => W / cam.z * 0.5 - (W < 600 ? 1.35 : 2.3);
   function changed(text) {
-    evo.change(form, place); leap = null; tidy(true); mug(); cam.x = camStart(); cam.y = 0; hold = 0.4; say(text, 3.5);
+    endDuel(); if (rule) { rule = null; newBunch(); say(text, 3.5); return; }
+    history = []; evo.change(form, place); leap = null; tidy(true); mug(); cam.x = camStart(); cam.y = 0; hold = 0.4; say(text, 3.5);
   }
+  const tell = () => { if (window.WobblyBook) window.WobblyBook.changed(); };
+  // 從實驗課搬一組狗到操場上看
+  function borrow(e, name, spot) {
+    duel = null; leap = null; rule = name; place = spot; press('[data-place]', document.querySelector(`[data-place="${spot}"]`));
+    for (const k in form) { form[k] = 1; $(k).value = 1; }
+    evo = e; evo.form = Object.assign({}, form); evo.start(); history = []; lastChamp = evo.champ; tidy(true); mug(); camHome(); hold = 0.4; if (speed === 0) setSpeed(1);
+    $('sign').dataset.rule = name; say('這是「' + name + '」那組的第 ' + evo.gen + ' 屆', 5); tell();
+  }
+  // 單挑：原版對上改過基因的
+  function fight(d, genes, done) {
+    if (leap) return; const back = duel ? duel.back : evo;
+    const e = new E.Evo(1, form, place), copy = (g, look, pre) => Object.assign({}, d, { genes: Float64Array.from(g), look, pre, id: e.uid++, wins: 0 });
+    e.pop = [copy(d.genes, d.look, '原版'), copy(genes, Object.assign({}, d.look, { fur: (d.look.fur + 3) % 8 }), '改過')];
+    e.gen = back.gen; e.start(); evo = e; duel = { back, done }; words = []; bits = []; rest = 0; hold = 0.3; camHome(); if (speed === 0) setSpeed(1); say('原版對上改過的，預備，跑！', 3);
+  }
+  function endDuel() { if (!duel) return; evo = duel.back; duel = null; if (!evo.done) evo.start(); rest = 0; words = []; }
   function finished(quiet) {
+    if (duel) { const [a, b] = evo.pop, q = b.dist - a.dist; say(Math.abs(q) < 0.3 ? '差不多，這個基因改了沒差' : q > 0 ? '改過的贏了 ' + meters(q) : '改壞了，輸 ' + meters(-q), 4); duel.done(a.dist, b.dist); return; }
+    history.push(evo.pop.map((d) => d.dist)); if (history.length > 400) history.shift();
     const w = evo.champ, far = evo.pop.reduce((a, b) => a.dist > b.dist ? a : b);
     lastChamp = w;
     const beat = !record || far.dist > record.dist + 0.25;
@@ -140,9 +160,10 @@
         if (!calmQ.matches) for (let i = 0; i < 70; i++) bits.push({ k: 1, x: cam.x + (Math.random() - 0.5) * W / cam.z, y: cam.y + H / cam.z * 0.6 + Math.random() * 1.5, vx: (Math.random() - 0.5) * 1.5, vy: -0.6 - Math.random(), t: 0, life: 3.4, col: any([A.RED, A.GOLD, A.BLUE, A.GREEN, A.WHITE]), r: Math.random() * 6 });
       }
     } else if (!quiet) say(evo.pop.every((d) => d.sim.out) ? '全員倒地。冠軍是倒最遠的' + E.fullName(w) : (w.wins > 1 ? E.fullName(w) + ' 衛冕成功' : '冠軍 ' + E.fullName(w) + '，' + meters(w.dist)), 3);
-    hud(); mug();
+    hud(); mug(); if (!quiet) tell();
   }
   function nextRound() {
+    if (duel) { endDuel(); camHome(); hold = 0.3; return; }
     evo.next(); rest = 0; words = []; hud(); hold = 0.25;
     if (evo.gen === 1 || Math.random() < 0.5) say(any(evo.gen < 6 ? START.early : START.late), 2.6);
   }
@@ -181,7 +202,7 @@
       for (let k = 0; k < 24 && !evo.done; k++) evo.step();
       if (evo.done) {
         finished(true); leap.page = time;
-        if (evo.gen >= leap.to) { const old = leap.from; leap = null; evo.next(); tidy(false); camHome(); cheer = record ? 1 : 0; hud(); say(record ? (old ? '十屆過去了。以前 ' + meters(old) + '，現在 ' : '十屆過去了，現在會跑 ') + meters(record.dist) : '十屆過去了，還是很歪', 4.5); return; }
+        if (evo.gen >= leap.to) { tell(); const old = leap.from; leap = null; evo.next(); tidy(false); camHome(); cheer = record ? 1 : 0; hud(); say(record ? (old ? '十屆過去了。以前 ' + meters(old) + '，現在 ' : '十屆過去了，現在會跑 ') + meters(record.dist) : '十屆過去了，還是很歪', 4.5); return; }
         evo.next();
       }
     }
@@ -223,7 +244,7 @@
     for (const o of order) {
       const s = o.d.sim, x = s.torso.x; if (x < V.left - 1.6 || x > V.right + 1.6) continue;
       const dy = o.l * depth, V2 = { z, X, Y: (y) => Y(y) + dy };
-      const gy = Y(evo.T.height(x)) + dy; c.fillStyle = 'rgba(43,33,28,.24)'; A.oval(c, X(x), gy + 2, (s.S.len * 0.5 + 0.22) * z, 0.055 * z); c.fill();
+      const gy = Y(evo.T.height(x)) + dy; c.fillStyle = 'rgba(44,53,102,.24)'; A.oval(c, X(x), gy + 2, (s.S.len * 0.5 + 0.22) * z, 0.055 * z); c.fill();
       A.dog(c, V2, s, o.d.look, { time: calm ? time * 0.4 : time, mood: s.out || 'run', speed: s.torso.vx, seed: o.d.id, bib: o.d === lastChamp, calm, fresh: s.out && time - (s.seenAt || 0) < 4 });
       if (!s.out && s.torso.vx > 1.4 && speed > 0 && Math.random() < 0.05) puff(x - s.S.len / 2, evo.T.height(x), o.l, 1);
     }
@@ -239,6 +260,7 @@
     bits = bits.filter((b) => b.t < b.life);
     for (const w of words) { w.t += dt; const p = calm ? 1 : Math.min(1, w.t * 7), size = Math.max(17, Math.min(34, 0.25 * z)) * (p < 1 ? 0.5 + p * 0.7 : 1); A.shout(c, X(w.x), Y(w.y + (calm ? 0 : w.t * 0.22)) + w.l * depth, size, w.text, w.col, w.rot, Math.max(0, Math.min(1, (1.7 - w.t) * 3))); }
     words = words.filter((w) => w.t < 1.7);
+    A.grain(c, W, H);
     if (ptr.show) A.hand(c, ptr.x, ptr.y, W < 600 ? 0.8 : 1, ptr.down);
   }
   function tag(text, x, y) {
@@ -252,6 +274,7 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
     if (open || document.hidden) return;
+    if (window.WobblyBook) window.WobblyBook.tick(dt);
     if (sayT > 0 && (sayT -= dt) <= 0) $('say').textContent = '';
     time += dt;
     if (leap) {
@@ -273,7 +296,7 @@
       if (n >= max) break; const s = o.d.sim;
       if (push && time - (s.pushed || -1) < 0.09) continue;
       if (!S.poke(s, o.p[0], o.p[1], ix, iy, reach)) continue;
-      n++; s.pushed = time;
+      n++; s.pushed = time; if (!push && n === 1 && !duel && window.WobblyBook) window.WobblyBook.pick(o.d);
       if (words.length < 9 && (!push || time - (s.yelp || -9) > 1.2)) { s.yelp = time; words.push({ x: s.head.x, y: s.head.y + 0.4, l: lane(o.i), text: any(OUCH), col: A.WHITE, t: 0, rot: (Math.random() - 0.5) * 0.3 }); }
     }
     if (n) play('poke');
@@ -299,7 +322,7 @@
   field.addEventListener('pointerleave', () => { if (!ptr.down) ptr.show = false; });
 
   /* ---------- 控制台 ---------- */
-  const press = (sel, el) => document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b === el));
+  function press(sel, el) { return document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b === el)); }
   document.querySelectorAll('[data-place]').forEach((b) => b.onclick = () => { if (place === b.dataset.place) return; place = b.dataset.place; press('[data-place]', b); changed(PLACE[place]); });
   const setSpeed = (v) => { speed = v; document.querySelectorAll('[data-speed]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.speed === v)); };
   document.querySelectorAll('[data-speed]').forEach((b) => b.onclick = () => setSpeed(+b.dataset.speed));
@@ -310,7 +333,7 @@
   };
   for (const k of ['leg', 'body', 'head']) $(k).oninput = (e) => { form[k] = +e.target.value; changed(TALK[k].find((r) => form[k] < r[0])[1]); };
   $('leap').onclick = () => {
-    if (leap) return; if (speed === 0) setSpeed(1);
+    if (leap) return; endDuel(); if (speed === 0) setSpeed(1);
     if (evo.done) evo.next(); leap = { to: evo.gen + 9, from: record ? record.dist : 0, page: time }; words = []; bits = []; hold = 0; say('');
   };
   $('fresh').onclick = newBunch;
@@ -330,6 +353,7 @@
   resize(); newBunch(); cam.x = camStart(); requestAnimationFrame(frame);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mug());
 
+  window.WobblyGame = { get evo() { return evo; }, get history() { return history; }, get champ() { return lastChamp; }, get dueling() { return !!duel; }, portrait, naming, borrow, fight, meters, get rule() { return rule; } };
   // 測試用的小窗口
   window.wobbly = { get evo() { return evo; }, get record() { return record; }, get cam() { return cam; }, get busy() { return !!leap; }, screen: (d) => { const i = evo.pop.indexOf(d); return [X(d.sim.torso.x), Y(d.sim.torso.y) + lane(i) * depth]; } };
 })();
