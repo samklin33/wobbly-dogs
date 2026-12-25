@@ -72,7 +72,7 @@
     const left = -Q.len / 2 - 0.42, right = sim.head.x + Q.head * 1.75, top = sim.head.y + Q.head * 2.1;
     const z = Math.min(w * 0.94 / (right - left), h * 0.9 / (top + 0.05)), mid = (left + right) / 2;
     const V = { z, X: (x) => w / 2 + (x - mid) * z, Y: (y) => h * 0.94 - (y - 0.06) * z };
-    g.fillStyle = 'rgba(27,35,56,.2)'; g.fillRect(0, h * 0.9, w, h);
+    g.fillStyle = 'rgba(20,28,33,.22)'; A.oval(g, w / 2, h * 0.94, w * 0.38, h * 0.022); g.fill();
     A.dog(g, V, sim, d.look, { time: 1.32, mood: mood || 'proud', speed: 0, seed: 0, bib: champ, calm: true });
   }
   // 版本號不要被拆成兩行
@@ -81,12 +81,12 @@
     if (n) { const s = document.createElement('span'); s.style.display = 'inline-block'; s.textContent = n; el.append(' ', s); }
   }
   function mug() {
-    if (!lastChamp) { $('mugname').textContent = '冠軍從缺'; const g = $('mug').getContext('2d'); g.clearRect(0, 0, 176, 150); g.fillStyle = A.INK; g.font = '800 74px ' + A.FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('？', 88, 80); return; }
+    if (!lastChamp) { $('mugname').textContent = '冠軍從缺'; const g = $('mug').getContext('2d'); g.clearRect(0, 0, 176, 150); g.fillStyle = A.INK; g.font = '700 74px ' + A.FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('？', 88, 80); return; }
     portrait($('mug'), lastChamp, null, true); naming($('mugname'), lastChamp);
   }
 
   /* ---------- 版本紀錄 ---------- */
-  const EAR = ['紅球天線', '雷達碟', '兔耳天線', '警示燈'], MARK = ['素面外殼', '警示斜紋', '雙色外殼', '散熱孔', '一條腰線'], TAIL = ['彈簧尾巴', '插頭尾巴', '圓球尾巴', '螺絲尾巴'];
+  const EAR = ['單支天線', '光達', '雙天線', '警示燈'], MARK = ['素面外殼', '警示斜紋', '雙色外殼', '散熱孔', '一條腰線'], TAIL = ['捲線尾巴', '插頭尾巴', '圓球天線', '拖車鉤'];
   function figure(d, title, note, cls, size) {
     const f = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption'), b = document.createElement('b');
     cv.width = size; cv.height = Math.round(size * 0.84); if (cls) f.className = cls;
@@ -186,7 +186,7 @@
       const sx = X(s.head.x); if (sx < -40 || sx > W + 40) return;
       play(s.out);
       const wy = s.head.y + 0.3 + Math.random() * 0.3, px = X(s.head.x), py = Y(wy) + lane(i) * depth;
-      if (px > 40 && px < W - 40 && words.length < 7 && words.every((w) => Math.abs(X(w.x) - px) > (W < 600 ? 85 : 150) || Math.abs(Y(w.y) + w.l * depth - py) > 40)) words.push({ x: s.head.x, y: wy, l: lane(i), text: any(SHOUT[s.out]), col: s.out === 'bored' ? A.WHITE : any([A.GOLD, A.PINK, A.WHITE]), t: 0, rot: (Math.random() - 0.5) * 0.4 });
+      if (px > 40 && px < W - 40 && words.length < 7 && words.every((w) => Math.abs(X(w.x) - px) > (W < 600 ? 85 : 150) || Math.abs(Y(w.y) + w.l * depth - py) > 40)) words.push({ x: s.head.x, y: wy, l: lane(i), text: any(SHOUT[s.out]), col: s.out === 'bored' ? '#ffb84a' : '#ff5a44', t: 0, rot: (Math.random() - 0.5) * 0.4 });
       if (s.out !== 'bored') { puff(s.head.x, s.head.y - 0.1, lane(i), 7); if (!calmQ.matches) quake = Math.min(1, quake + 0.25); }
     });
   }
@@ -277,7 +277,7 @@
     for (const b of bits) {
       b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.k) { c.save(); c.translate(X(b.x), Y(b.y)); c.rotate(b.r + b.t * 4); c.fillStyle = b.col; c.fillRect(-6, -4 * Math.cos(b.t * 7 + b.r), 12, 8 * Math.cos(b.t * 7 + b.r)); c.restore(); }
-      else { const q = b.t / b.life; c.fillStyle = A.THEME[place].dust; A.circ(c, X(b.x), Y(b.y) + b.l * depth, b.r * z * (0.7 + q) * Math.min(1, (1 - q) * 2.2)); c.fill(); }
+      else { const q = b.t / b.life; const x = X(b.x), y = Y(b.y) + b.l * depth, r = b.r * z * (1.2 + q * 2.4), d = A.THEME[place].dust, k = c.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, d); k.addColorStop(1, d + '00'); c.globalAlpha = 0.42 * (1 - q); c.fillStyle = k; A.circ(c, x, y, r); c.fill(); c.globalAlpha = 1; }
     }
     bits = bits.filter((b) => b.t < b.life);
     for (const w of words) { w.t += dt; const p = calm ? 1 : Math.min(1, w.t * 7), size = Math.max(17, Math.min(34, 0.25 * z)) * (p < 1 ? 0.5 + p * 0.7 : 1); A.shout(c, X(w.x), Y(w.y + (calm ? 0 : w.t * 0.22)) + w.l * depth, size, w.text, w.col, w.rot, Math.max(0, Math.min(1, (1.7 - w.t) * 3))); }
@@ -285,7 +285,7 @@
     if (ptr.show) A.hand(c, ptr.x, ptr.y, W < 600 ? 0.8 : 1, ptr.down);
   }
   function tag(text, x, y) {
-    c.font = '800 ' + Math.max(14, Math.min(19, cam.z * 0.15)) + 'px ' + A.FONT; const w = c.measureText(text).width + 16;
+    c.font = '700 ' + Math.max(14, Math.min(19, cam.z * 0.15)) + 'px ' + A.FONT; const w = c.measureText(text).width + 16;
     x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x)); y = Math.max(20, y);
     c.fillStyle = A.INK; c.beginPath(); c.moveTo(x - 6, y + 10); c.lineTo(x + 6, y + 10); c.lineTo(x, y + 20); c.fill();
     c.fillRect(x - w / 2, y - 13, w, 25); c.fillStyle = A.PAPER; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y);
@@ -318,7 +318,7 @@
       if (push && time - (s.pushed || -1) < 0.09) continue;
       if (!S.poke(s, o.p[0], o.p[1], ix, iy, reach)) continue;
       n++; s.pushed = time; if (!push && n === 1 && !duel) { eye.keep = o.d; eye.d = null; } if (!push && n === 1 && !duel && window.WobblyBook) window.WobblyBook.pick(o.d);
-      if (words.length < 9 && (!push || time - (s.yelp || -9) > 1.2)) { s.yelp = time; words.push({ x: s.head.x, y: s.head.y + 0.4, l: lane(o.i), text: any(OUCH), col: A.WHITE, t: 0, rot: (Math.random() - 0.5) * 0.3 }); }
+      if (words.length < 9 && (!push || time - (s.yelp || -9) > 1.2)) { s.yelp = time; words.push({ x: s.head.x, y: s.head.y + 0.4, l: lane(o.i), text: any(OUCH), col: A.LED, t: 0, rot: (Math.random() - 0.5) * 0.3 }); }
     }
     if (n) play('poke');
     return n;

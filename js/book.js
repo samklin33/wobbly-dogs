@@ -53,7 +53,7 @@
   // 每條細線是一批，看中間那隻（中位數）跑多遠
   function plot(first) {
     const box = $('plot'); if (!box || !now || !now.run) return; const { x, run } = now;
-    const W = Math.max(260, Math.min(480, box.clientWidth || 330)), H = 206, l = 34, b = 30, R = 98, top = Math.max(6, ...run.jobs.flatMap((j) => j.med)) * 1.08;
+    const W = Math.max(260, Math.min(480, box.clientWidth || 330)), H = 206, l = 34, b = 30, R = 16 + 16 * Math.max(5, ...x.arms.map((a) => a.k.length)), top = Math.max(6, ...run.jobs.flatMap((j) => j.med)) * 1.08;
     const X = (g) => l + g / run.gens * (W - l - R), Y = (v) => H - b - Math.max(0, v) / top * (H - b - 14);
     const g = sv('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': '各組中間那隻每一代的距離' });
     const step = top > 24 ? 10 : top > 11 ? 5 : 2;
@@ -98,9 +98,9 @@
     const cv = $('chart'), W = cv.clientWidth || 320, H = 250, d = Math.min(2, devicePixelRatio || 1); cv.width = W * d; cv.height = H * d;
     const c = cv.getContext('2d'); c.scale(d, d); const hs = G.history.slice(-40), from = G.history.length - hs.length, base = G.evo.gen - G.history.length + (G.evo.done ? 1 : 0);
     const top = Math.max(6, ...hs.flat()) * 1.08, l = 34, n = Math.max(8, hs.length), X = (i) => l + (i + 0.5) / n * (W - l - 8), Y = (v) => H - 30 - Math.max(0, v) / top * (H - 44);
-    c.font = '15px ' + A.FONT; c.fillStyle = A.INK; c.strokeStyle = '#dde3ec'; c.lineWidth = 1.5; const st = top > 24 ? 10 : top > 11 ? 5 : 2;
+    c.font = '15px ' + A.FONT; c.fillStyle = A.INK; c.strokeStyle = '#d6dbdc'; c.lineWidth = 1.5; const st = top > 24 ? 10 : top > 11 ? 5 : 2;
     c.textAlign = 'right'; for (let v = 0; v < top; v += st) { c.beginPath(); c.moveTo(l, Y(v)); c.lineTo(W, Y(v)); c.stroke(); c.fillText(v, l - 6, Y(v) + 5); }
-    c.fillStyle = 'rgba(47,107,237,.5)'; hs.forEach((r, i) => r.forEach((v, k) => { A.circ(c, X(i) + (A.hash(k * 7) - 0.5) * Math.min(14, W / n * 0.6), Y(v), 2.6); c.fill(); }));
+    c.fillStyle = 'rgba(47,111,159,.5)'; hs.forEach((r, i) => r.forEach((v, k) => { A.circ(c, X(i) + (A.hash(k * 7) - 0.5) * Math.min(14, W / n * 0.6), Y(v), 2.6); c.fill(); }));
     c.strokeStyle = A.RED; c.lineWidth = 3.5; c.lineJoin = c.lineCap = 'round'; c.beginPath(); hs.forEach((r, i) => c.lineTo(X(i), Y(L.mid(r)))); c.stroke();
     c.fillStyle = A.INK; c.textAlign = 'center'; const e = Math.max(1, Math.ceil(n / 5)); hs.forEach((_, i) => { if (i % e === 0) c.fillText(Math.max(0, base + from + i), X(i), H - 9); });
     const N = $('chartnote'); N.replaceChildren();
@@ -140,7 +140,7 @@
     LEGS.forEach(([n, i], r) => { const y = 24 + r * 27; c.fillStyle = '#fff'; c.fillText(n, 10, y); c.fillStyle = '#21404a'; c.fillRect(l, y - 9, W - l - 10, 18); c.fillStyle = A.LED; for (const p of log) if (p.on[i] && X(p.t) >= l) c.fillRect(X(p.t) - (W - l) / SPAN / 60, y - 9, (W - l) / SPAN / 60 + 0.7, 18); });
     c.fillStyle = '#fff'; c.fillText('傾斜', 10, 166); c.strokeStyle = '#3b6470'; c.lineWidth = 1.5; A.line(c, l, 166, W - 10, 166); c.strokeStyle = A.GOLD; c.lineWidth = 3; c.lineJoin = 'round'; c.beginPath(); for (const p of log) if (X(p.t) >= l) c.lineTo(X(p.t), 166 - Math.max(-1, Math.min(1, p.a)) * 32); c.stroke();
     c.fillStyle = '#a9c3cb'; c.fillText(SPAN + ' 秒前', l, 203); c.textAlign = 'right'; c.fillText('現在', W - 10, 203);
-    d.sim.legs && MOT.forEach(([, i, j], n) => { const q = d.sim.legs[i][j], v = Math.min(1, Math.abs(q.pm) / (q.mt || 1)); load[n] += (v - load[n]) * Math.min(1, dt * 12); const b = $('m' + n); b.style.width = Math.round(load[n] * 100) + '%'; b.style.background = load[n] < 0.5 ? '#19b37d' : load[n] < 0.85 ? '#ffc61a' : '#f0442e'; });
+    d.sim.legs && MOT.forEach(([, i, j], n) => { const q = d.sim.legs[i][j], v = Math.min(1, Math.abs(q.pm) / (q.mt || 1)); load[n] += (v - load[n]) * Math.min(1, dt * 12); const b = $('m' + n); b.style.width = Math.round(load[n] * 100) + '%'; b.style.background = load[n] < 0.5 ? '#2f9e6e' : load[n] < 0.85 ? '#ffc61a' : '#f0442e'; });
     if ((wait -= dt) > 0) return; wait = 0.35;
     const live = log.filter((p) => !p.out), n = live.length || 1, air = live.filter((p) => !p.on.some(Boolean)).length / n, duty = live.reduce((a, p) => a + p.on[0] + p.on[1] + p.on[2] + p.on[3], 0) / 4 / n, v = live.reduce((a, p) => a + p.v, 0) / n, s = d.sim;
     if ($('eyename').dataset.id !== String(d.id)) { $('eyename').dataset.id = d.id; G.naming($('eyename'), d); }
